@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then
-    echo "usage: $0 <ubuntu24.04|debian12|fedora43|opensuse-leap|archlinux>" >&2
+    echo "usage: $0 <ubuntu24.04|ubuntu26.04|debian12|fedora43|opensuse-leap|archlinux>" >&2
     exit 1
 fi
 
@@ -38,7 +38,7 @@ install_qt_zypper() {
 }
 
 case "${target}" in
-    ubuntu24.04)
+    ubuntu24.04|ubuntu26.04)
         "${sudo_cmd[@]}" apt-get update
         "${sudo_cmd[@]}" apt-get install -y \
             bzip2 \
