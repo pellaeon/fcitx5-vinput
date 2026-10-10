@@ -1,4 +1,6 @@
 {
   "model.sherpa-onnx.breeze-asr-25-zh-tw-int8.title": "Breeze ASR 25（臺灣華語，INT8）",
-  "model.sherpa-onnx.breeze-asr-25-zh-tw-int8.description": "聯發科 Whisper 模型，適用臺灣華語及中英混用。離線辨識；下載約 1.65 GiB；不支援熱詞。"
+  "model.sherpa-onnx.breeze-asr-25-zh-tw-int8.description": "聯發科 Whisper 模型，適用臺灣華語及中英混用。離線辨識；下載約 1.65 GiB；不支援熱詞。",
+  "model.sherpa-onnx.breeze-asr-25-zh-tw-int4.title": "Breeze ASR 25（臺灣華語，INT4）",
+  "model.sherpa-onnx.breeze-asr-25-zh-tw-int4.description": "聯發科 Breeze ASR 25 的社群 INT4 量化版本，適用臺灣華語及中英混用。離線辨識；下載約 0.70 GiB；不支援熱詞。"
 }

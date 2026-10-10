@@ -59,6 +59,44 @@
           }
         }
       }
+    },
+    {
+      "id": "model.sherpa-onnx.breeze-asr-25-zh-tw-int4",
+      "short_id": "onnx-breeze25-zh-tw-int4-off",
+      "language": "zh-TW",
+      "size_bytes": 751574436,
+      "urls": [
+        "https://git.pell.tw/codex/fcitx5-vinput/releases/download/model-breeze-asr25-int4-v1/breeze-asr-25-int4-v1.tar.xz"
+      ],
+      "sha256": "244b7a97b166f0e675040e8ebb2b8e6b803855710b86d0d314f4c86acae038d3",
+      "vinput_model": {
+        "backend": "sherpa-offline",
+        "runtime": "offline",
+        "family": "whisper",
+        "language": "zh-TW",
+        "supports_hotwords": false,
+        "size_bytes": 1085600097,
+        "recognizer": {
+          "feat_config": {
+            "sample_rate": 16000,
+            "feature_dim": 80
+          },
+          "decoding_method": "greedy_search"
+        },
+        "model": {
+          "tokens": "breeze-asr-25-half-tokens.txt",
+          "num_threads": 4,
+          "provider": "cpu",
+          "model_type": "whisper",
+          "whisper": {
+            "encoder": "breeze-asr-25-encoder.int4.onnx",
+            "decoder": "breeze-asr-25-decoder.int4.onnx",
+            "language": "zh",
+            "task": "transcribe",
+            "tail_paddings": -1
+          }
+        }
+      }
     }
   ]
 }
