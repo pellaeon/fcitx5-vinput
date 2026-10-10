@@ -159,8 +159,14 @@ sudo cmake --install build
 
 ```bash
 systemctl --user enable --now vinput-daemon.service
-fcitx5 -r
 ```
+
+Restart Fcitx5 after installing or enabling the addon:
+
+- **KDE Plasma on Wayland:** open **System Settings → Keyboard → Virtual Keyboard**, select **None → Apply**, then select **Fcitx 5 Wayland Launcher** (or **Fcitx 5**) → **Apply**. This lets KWin relaunch Fcitx with its Wayland connection without logging out. If a manually started instance is still running after selecting None, stop it with `fcitx5-remote --check -e` before selecting the launcher.
+- **X11:** run `fcitx5 -r`.
+
+On KDE Wayland, do not use `fcitx5 -r` or the tray's Restart action: the new process cannot reuse KWin's input-method socket, which can break Ctrl+Space and Rime even while Fcitx is running. See [Fcitx's KDE Wayland guidance](https://fcitx-im.org/wiki/Using_Fcitx_5_on_Wayland/en#KDE_Plasma).
 
 Open **Vinput GUI** → **Resources → Models** → download and activate a model. Then:
 

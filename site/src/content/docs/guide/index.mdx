@@ -12,16 +12,21 @@ import guiAsrProviders from '~/assets/guide/gui-asr-providers.png';
 
 ## Quick start
 
-### 1. Start the daemon and reload Fcitx5
+### 1. Start the daemon
 
 ```bash
 systemctl --user enable --now vinput-daemon.service
-fcitx5 -r
 ```
 
-### 2. Enable in Fcitx5
+### 2. Enable in Fcitx5 and restart
 
 Open Fcitx5 Configuration → Addons → Find **Vinput** → Enable.
+
+On **KDE Plasma / Wayland**, open **System Settings → Keyboard → Virtual Keyboard**, select **None → Apply**, then select **Fcitx 5 Wayland Launcher** (or **Fcitx 5**) → **Apply**. This reconnects Fcitx through KWin without logging out. If a manually started instance is still running after selecting None, stop it with `fcitx5-remote --check -e` before selecting the launcher.
+
+Do not use `fcitx5 -r` or the tray's Restart action on KDE Wayland: the new process cannot reuse KWin's input-method socket, and Ctrl+Space or Rime may stop working. See [Fcitx's KDE Wayland guidance](https://fcitx-im.org/wiki/Using_Fcitx_5_on_Wayland/en#KDE_Plasma).
+
+On **X11**, restart with `fcitx5 -r`.
 
 ### 3. Install a model
 

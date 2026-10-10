@@ -84,6 +84,17 @@ apt-cache policy fcitx5-vinput
 sudo apt install fcitx5-vinput
 ```
 
+On **KDE Plasma / Wayland**, restart Fcitx through **System Settings → Keyboard →
+Virtual Keyboard**: select **None → Apply**, then select **Fcitx 5 Wayland
+Launcher** (or **Fcitx 5**) → **Apply**. If a manually started instance remains
+after selecting None, run `fcitx5-remote --check -e` before selecting the launcher.
+This re-establishes KWin's input-method connection without logging out.
+
+Do not run `fcitx5 -r` or use the tray's Restart action on KDE Wayland: the new
+process cannot reuse KWin's input-method socket, which can break Ctrl+Space and
+Rime while Fcitx still appears to be running. On **X11**, `fcitx5 -r` is suitable.
+See [Fcitx's KDE Wayland guidance](https://fcitx-im.org/wiki/Using_Fcitx_5_on_Wayland/en#KDE_Plasma).
+
 Keep signature verification enabled. If an incompatible PPA package is already
 installed and has a higher version, select the exact Gitea version shown by
 `apt-cache policy` using `sudo apt install fcitx5-vinput=<version>`.
