@@ -56,3 +56,7 @@ add_test(NAME modifier_key_tests COMMAND modifier_key_tests)
 set_tests_properties(modifier_key_tests PROPERTIES
     ENVIRONMENT "XDG_CONFIG_HOME=/tmp/vinput_test_cfg"
 )
+
+add_executable(test_model_repository test_model_repository.cpp)
+target_link_libraries(test_model_repository PRIVATE common)
+add_test(NAME test_model_repository COMMAND test_model_repository)

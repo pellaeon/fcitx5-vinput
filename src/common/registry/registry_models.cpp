@@ -1,13 +1,16 @@
 #include "common/registry/registry_models.h"
 
+#include <algorithm>
 #include <archive.h>
 #include <archive_entry.h>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <nlohmann/json.hpp>
 #include <openssl/evp.h>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -17,6 +20,7 @@
 #include "common/registry/registry_fetch.h"
 #include "common/utils/downloader.h"
 #include "common/utils/file_utils.h"
+#include "common/utils/path_utils.h"
 
 namespace fs = std::filesystem;
 using json = nlohmann::json;
@@ -67,10 +71,16 @@ std::vector<RemoteModelEntry> ParseRegistryJson(const std::string& content, std:
         }
       }
       e.sha256 = item.value("sha256", "");
+      if (item.contains("files")) {
+        for (const auto& file : item.at("files")) {
+          e.files.push_back({file.value("path", ""), file.value("urls", std::vector<std::string>{}),
+                             file.value("sha256", ""), file.value("size_bytes", uint64_t{0})});
+        }
+      }
       if (item.contains("vinput_model")) {
         e.vinput_model = item["vinput_model"];
       }
-      if (!e.id.empty() && !e.urls.empty()) {
+      if (!e.id.empty() && (!e.urls.empty() || !e.files.empty())) {
         entries.push_back(std::move(e));
       }
     }
@@ -212,31 +222,37 @@ std::vector<RemoteModelEntry> FetchRegistryImpl(const CoreConfig* config,
                                                 std::string* error,
                                                 std::string* resolved_registry_url,
                                                 std::vector<std::string>* warnings) {
-  if (registry_urls.empty()) {
-    if (error)
-      *error = "no registry URLs configured";
-    return {};
-  }
-
+  std::ifstream bundled_file(vinput::path::BundledRegistryDir() / "models.json");
+  auto bundled =
+      ParseRegistryJson(std::string(std::istreambuf_iterator<char>(bundled_file), {}), nullptr);
   std::string content;
+  std::string fetch_error;
   vinput::download::Options options;
   options.timeout_seconds = 30;
   options.max_bytes = 4 * 1024 * 1024;
-
   vinput::download::Result download_result;
-  if (!vinput::registry::FetchRegistryText(config, registry_urls,
-                                           vinput::registry::cache::ModelRegistryPath(), options,
-                                           &content, &download_result, error, warnings)) {
-    if (resolved_registry_url) {
-      resolved_registry_url->clear();
-    }
-    return {};
+  const bool fetched = !registry_urls.empty() &&
+                       vinput::registry::FetchRegistryText(
+                           config, registry_urls, vinput::registry::cache::ModelRegistryPath(),
+                           options, &content, &download_result, &fetch_error, warnings);
+  if (resolved_registry_url)
+    *resolved_registry_url = fetched ? download_result.resolved_url : "";
+  if (!fetched) {
+    if (fetch_error.empty())
+      fetch_error = "no registry URLs configured";
+    if (warnings && !bundled.empty())
+      warnings->push_back("using bundled model catalog: " + fetch_error);
+    if (error)
+      *error = bundled.empty() ? fetch_error : "";
+    return bundled;
   }
-
-  if (resolved_registry_url) {
-    *resolved_registry_url = download_result.resolved_url;
+  auto entries = ParseRegistryJson(content, error);
+  for (auto& entry : bundled) {
+    if (std::none_of(entries.begin(), entries.end(),
+                     [&](const auto& remote) { return remote.id == entry.id; }))
+      entries.push_back(std::move(entry));
   }
-  return ParseRegistryJson(content, error);
+  return entries;
 }
 
 } // namespace
@@ -319,81 +335,10 @@ bool ModelRepository::InstallModel(const std::vector<std::string>& registry_urls
   const fs::path tmp_dir = fs::path(tmp_result);
   std::error_code ec;
 
-  // Determine archive filename from first URL
-  std::string archive_name = model_id + ".tar.gz";
-  {
-    auto pos = found->urls[0].rfind('/');
-    if (pos != std::string::npos && pos + 1 < found->urls[0].size()) {
-      archive_name = found->urls[0].substr(pos + 1);
-      // Strip query string if present
-      auto q = archive_name.find('?');
-      if (q != std::string::npos)
-        archive_name = archive_name.substr(0, q);
-    }
-  }
-
-  const fs::path archive_path = tmp_dir / archive_name;
-
-  // Try each URL in order (fallback on failure)
-  vinput::download::Options download_options;
-  download_options.timeout_seconds = 600;
-  download_options.progress_cb = [progress_cb](const vinput::download::Progress& progress) {
-    if (!progress_cb) {
-      return;
-    }
-    InstallProgress install_progress;
-    install_progress.downloaded_bytes = progress.downloaded_bytes;
-    install_progress.total_bytes = progress.total_bytes;
-    install_progress.speed_bps = progress.speed_bps;
-    progress_cb(install_progress);
-  };
-  vinput::download::Result download_result;
-  if (!vinput::download::DownloadFile(found->urls, archive_path, download_options,
-                                      &download_result)) {
-    fs::remove_all(tmp_dir, ec);
-    if (error) {
-      *error = download_result.error.empty() ? "download failed" : download_result.error;
-    }
-    return false;
-  }
-
-  // Verify SHA256 (stub)
-  std::string verify_err;
-  if (!VerifySha256(archive_path, found->sha256, &verify_err)) {
-    fs::remove_all(tmp_dir, ec);
-    if (error)
-      *error = verify_err;
-    return false;
-  }
-
-  // Extract
   const fs::path extracted_dir = tmp_dir / "extracted";
-  fs::create_directories(extracted_dir, ec);
-  std::string extract_err;
-  if (!ExtractArchive(archive_path, extracted_dir, &extract_err)) {
+  if (!PrepareModelAssets(*found, tmp_dir, progress_cb, error)) {
     fs::remove_all(tmp_dir, ec);
-    if (error)
-      *error = extract_err;
     return false;
-  }
-
-  // If archive extracted into a single top-level directory, flatten it
-  {
-    std::vector<fs::path> top_entries;
-    for (const auto& entry : fs::directory_iterator(extracted_dir)) {
-      top_entries.push_back(entry.path());
-    }
-    if (top_entries.size() == 1 && fs::is_directory(top_entries[0])) {
-      const fs::path single_dir = top_entries[0];
-      const fs::path flatten_tmp = tmp_dir / "flatten";
-      fs::rename(single_dir, flatten_tmp, ec);
-      if (!ec) {
-        for (const auto& entry : fs::directory_iterator(flatten_tmp)) {
-          fs::rename(entry.path(), extracted_dir / entry.path().filename(), ec);
-        }
-        fs::remove_all(flatten_tmp, ec);
-      }
-    }
   }
 
   if (!found->vinput_model.is_null() && !found->vinput_model.empty()) {
@@ -537,86 +482,12 @@ bool ModelRepository::InstallModel(const CoreConfig& config,
   const fs::path tmp_dir = fs::path(tmp_result);
   std::error_code ec;
 
-  // Determine archive filename from first URL
-  std::string archive_name = model_id + ".tar.gz";
-  {
-    auto pos = found->urls[0].rfind('/');
-    if (pos != std::string::npos && pos + 1 < found->urls[0].size()) {
-      archive_name = found->urls[0].substr(pos + 1);
-      // Strip query string if present
-      auto q = archive_name.find('?');
-      if (q != std::string::npos)
-        archive_name = archive_name.substr(0, q);
-    }
-  }
-
-  const fs::path archive_path = tmp_dir / archive_name;
-
-  // Try each URL in order (fallback on failure)
-  vinput::download::Options download_options;
-  download_options.timeout_seconds = 600;
-  download_options.progress_cb = [progress_cb](const vinput::download::Progress& progress) {
-    if (!progress_cb) {
-      return;
-    }
-    InstallProgress install_progress;
-    install_progress.downloaded_bytes = progress.downloaded_bytes;
-    install_progress.total_bytes = progress.total_bytes;
-    install_progress.speed_bps = progress.speed_bps;
-    progress_cb(install_progress);
-  };
-  vinput::download::Result download_result;
-  if (!vinput::download::DownloadFile(found->urls, archive_path, download_options,
-                                      &download_result)) {
-    fs::remove_all(tmp_dir, ec);
-    if (error) {
-      *error = download_result.error.empty() ? "download failed" : download_result.error;
-    }
-    return false;
-  }
-
-  // Verify SHA256 (stub)
-  std::string verify_err;
-  if (!VerifySha256(archive_path, found->sha256, &verify_err)) {
-    fs::remove_all(tmp_dir, ec);
-    if (error)
-      *error = verify_err;
-    return false;
-  }
-
-  // Extract
   const fs::path extracted_dir = tmp_dir / "extracted";
-  fs::create_directories(extracted_dir, ec);
-  std::string extract_err;
-  if (!ExtractArchive(archive_path, extracted_dir, &extract_err)) {
+  if (!PrepareModelAssets(*found, tmp_dir, progress_cb, error)) {
     fs::remove_all(tmp_dir, ec);
-    if (error)
-      *error = extract_err;
     return false;
   }
 
-  // If archive extracted into a single top-level directory, flatten it
-  // (equivalent to tar --strip-components=1)
-  {
-    std::vector<fs::path> top_entries;
-    for (const auto& entry : fs::directory_iterator(extracted_dir)) {
-      top_entries.push_back(entry.path());
-    }
-    if (top_entries.size() == 1 && fs::is_directory(top_entries[0])) {
-      const fs::path single_dir = top_entries[0];
-      const fs::path flatten_tmp = tmp_dir / "flatten";
-      fs::rename(single_dir, flatten_tmp, ec);
-      if (!ec) {
-        // Move all contents from flatten_tmp into extracted_dir
-        for (const auto& entry : fs::directory_iterator(flatten_tmp)) {
-          fs::rename(entry.path(), extracted_dir / entry.path().filename(), ec);
-        }
-        fs::remove_all(flatten_tmp, ec);
-      }
-    }
-  }
-
-  // Write vinput-model.json if provided
   if (!found->vinput_model.is_null() && !found->vinput_model.empty()) {
     const fs::path json_path = extracted_dir / "vinput-model.json";
     if (!found->vinput_model.is_object()) {
@@ -709,6 +580,145 @@ bool ModelRepository::InstallModel(const CoreConfig& config,
 
   // Clean up temp dir
   fs::remove_all(tmp_dir, ec);
+  return true;
+}
+
+bool ModelRepository::PrepareModelAssets(const RemoteModelEntry& entry, const fs::path& tmp_dir,
+                                         ProgressCallback progress_cb, std::string* error) const {
+  const fs::path extracted_dir = tmp_dir / "extracted";
+  if (!entry.files.empty())
+    return DownloadModelFiles(entry, extracted_dir, std::move(progress_cb), error);
+  std::error_code ec;
+  // Determine archive filename from first URL
+  std::string archive_name = entry.id + ".tar.gz";
+  {
+    auto pos = entry.urls[0].rfind('/');
+    if (pos != std::string::npos && pos + 1 < entry.urls[0].size()) {
+      archive_name = entry.urls[0].substr(pos + 1);
+      // Strip query string if present
+      auto q = archive_name.find('?');
+      if (q != std::string::npos)
+        archive_name = archive_name.substr(0, q);
+    }
+  }
+
+  const fs::path archive_path = tmp_dir / archive_name;
+
+  // Try each URL in order (fallback on failure)
+  vinput::download::Options download_options;
+  download_options.timeout_seconds = 600;
+  download_options.progress_cb = [progress_cb](const vinput::download::Progress& progress) {
+    if (!progress_cb) {
+      return;
+    }
+    InstallProgress install_progress;
+    install_progress.downloaded_bytes = progress.downloaded_bytes;
+    install_progress.total_bytes = progress.total_bytes;
+    install_progress.speed_bps = progress.speed_bps;
+    progress_cb(install_progress);
+  };
+  vinput::download::Result download_result;
+  if (!vinput::download::DownloadFile(entry.urls, archive_path, download_options,
+                                      &download_result)) {
+    if (error) {
+      *error = download_result.error.empty() ? "download failed" : download_result.error;
+    }
+    return false;
+  }
+
+  // Verify SHA256
+  std::string verify_err;
+  if (!VerifySha256(archive_path, entry.sha256, &verify_err)) {
+    if (error)
+      *error = verify_err;
+    return false;
+  }
+
+  // Extract
+  fs::create_directories(extracted_dir, ec);
+  std::string extract_err;
+  if (!ExtractArchive(archive_path, extracted_dir, &extract_err)) {
+    if (error)
+      *error = extract_err;
+    return false;
+  }
+
+  // If archive extracted into a single top-level directory, flatten it
+  {
+    std::vector<fs::path> top_entries;
+    for (const auto& entry : fs::directory_iterator(extracted_dir)) {
+      top_entries.push_back(entry.path());
+    }
+    if (top_entries.size() == 1 && fs::is_directory(top_entries[0])) {
+      const fs::path single_dir = top_entries[0];
+      const fs::path flatten_tmp = tmp_dir / "flatten";
+      fs::rename(single_dir, flatten_tmp, ec);
+      if (!ec) {
+        for (const auto& entry : fs::directory_iterator(flatten_tmp)) {
+          fs::rename(entry.path(), extracted_dir / entry.path().filename(), ec);
+        }
+        fs::remove_all(flatten_tmp, ec);
+      }
+    }
+  }
+
+  return true;
+}
+
+bool ModelRepository::DownloadModelFiles(const RemoteModelEntry& entry, const fs::path& dest,
+                                         ProgressCallback progress_cb, std::string* error) const {
+  uint64_t total = 0;
+  std::set<fs::path> paths;
+  // Validate the complete list before touching disk or downloading anything.
+  for (const auto& file : entry.files) {
+    fs::path path;
+    if (!ResolveInstallAssetPath(dest, file.path, &path, error))
+      return false;
+    const fs::path relative(file.path);
+    if (file.path.find('\\') != std::string::npos || file.path.find('\0') != std::string::npos ||
+        relative != relative.lexically_normal() || relative.filename().empty() || relative == "." ||
+        path == dest || *relative.begin() == "vinput-model.json" || !paths.insert(path).second ||
+        file.urls.empty() || file.size_bytes == 0 ||
+        file.size_bytes > std::numeric_limits<uint64_t>::max() - total ||
+        file.sha256.size() != 64 ||
+        !std::all_of(file.sha256.begin(), file.sha256.end(), [](char ch) {
+          return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f');
+        })) {
+      if (error)
+        *error = "invalid model file metadata: " + file.path;
+      return false;
+    }
+    total += file.size_bytes;
+  }
+  uint64_t completed = 0;
+  for (const auto& file : entry.files) {
+    const fs::path path = dest / file.path;
+    vinput::download::Options options;
+    options.timeout_seconds = 600;
+    options.progress_cb = [&, completed](const vinput::download::Progress& progress) {
+      if (progress_cb)
+        progress_cb({completed + std::min(progress.downloaded_bytes, file.size_bytes), total,
+                     progress.speed_bps});
+    };
+    vinput::download::Result result;
+    if (!vinput::download::DownloadFile(file.urls, path, options, &result)) {
+      if (error)
+        *error = "failed to download " + file.path + ": " + result.error;
+      return false;
+    }
+    std::error_code ec;
+    const auto size = fs::file_size(path, ec);
+    if (ec || size != file.size_bytes) {
+      if (error)
+        *error = "model file size mismatch: " + file.path;
+      return false;
+    }
+    if (!VerifySha256(path, file.sha256, error))
+      return false;
+    completed += size;
+    if (progress_cb)
+      progress_cb({completed, total, 0});
+  }
   return true;
 }
 

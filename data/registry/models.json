@@ -1,0 +1,64 @@
+{
+  "items": [
+    {
+      "id": "model.sherpa-onnx.breeze-asr-25-zh-tw-int8",
+      "short_id": "onnx-breeze25-zh-tw-int8-off",
+      "language": "zh-TW",
+      "size_bytes": 1774982084,
+      "files": [
+        {
+          "path": "breeze-asr-25-half-encoder.int8.onnx",
+          "urls": [
+            "https://huggingface.co/MediaTek-Research/Breeze-ASR-25-onnx-250806/resolve/a3a2256b20854a2009ca9b4e1d22a05aa7ba992e/breeze-asr-25-half-encoder.int8.onnx"
+          ],
+          "sha256": "fc3e99d1d3abf553d355fe35cc72ff943c6b2b77eeeea97e8d56338bff132fea",
+          "size_bytes": 765942323
+        },
+        {
+          "path": "breeze-asr-25-half-decoder.int8.onnx",
+          "urls": [
+            "https://huggingface.co/MediaTek-Research/Breeze-ASR-25-onnx-250806/resolve/a3a2256b20854a2009ca9b4e1d22a05aa7ba992e/breeze-asr-25-half-decoder.int8.onnx"
+          ],
+          "sha256": "be492b3bf597690dcd9871ac20c555faa9b78514d3e830402afdf2be0689fb20",
+          "size_bytes": 1008223031
+        },
+        {
+          "path": "breeze-asr-25-half-tokens.txt",
+          "urls": [
+            "https://huggingface.co/MediaTek-Research/Breeze-ASR-25-onnx-250806/resolve/a3a2256b20854a2009ca9b4e1d22a05aa7ba992e/breeze-asr-25-half-tokens.txt"
+          ],
+          "sha256": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
+          "size_bytes": 816730
+        }
+      ],
+      "vinput_model": {
+        "backend": "sherpa-offline",
+        "runtime": "offline",
+        "family": "whisper",
+        "language": "zh-TW",
+        "supports_hotwords": false,
+        "size_bytes": 1774982084,
+        "recognizer": {
+          "feat_config": {
+            "sample_rate": 16000,
+            "feature_dim": 80
+          },
+          "decoding_method": "greedy_search"
+        },
+        "model": {
+          "tokens": "breeze-asr-25-half-tokens.txt",
+          "num_threads": 4,
+          "provider": "cpu",
+          "model_type": "whisper",
+          "whisper": {
+            "encoder": "breeze-asr-25-half-encoder.int8.onnx",
+            "decoder": "breeze-asr-25-half-decoder.int8.onnx",
+            "language": "zh",
+            "task": "transcribe",
+            "tail_paddings": -1
+          }
+        }
+      }
+    }
+  ]
+}

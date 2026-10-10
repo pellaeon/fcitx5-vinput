@@ -95,6 +95,14 @@ I18nMap LoadLocalI18nOverrides() {
   return LoadI18nFile(vinput::path::VinputConfigDir() / "i18n.local.json", &ignored_error);
 }
 
+void ApplyBundledI18nFallback(I18nMap* map, const std::string& locale) {
+  if (locale != "en_US" && locale != "zh_CN" && locale != "zh_TW")
+    return;
+  auto bundled =
+      LoadI18nFile(vinput::path::BundledRegistryDir() / "i18n" / (locale + ".json"), nullptr);
+  map->insert(bundled.begin(), bundled.end());
+}
+
 void ApplyLocalI18nOverrides(I18nMap* map) {
   auto local = LoadLocalI18nOverrides();
   for (auto& [key, value] : local) {
@@ -148,6 +156,7 @@ I18nMap FetchMergedI18nMap(const CoreConfig& config, const std::string& preferre
     merged = FetchI18nMap(preferred_locale, primary_urls, &fetch_error);
   }
 
+  ApplyBundledI18nFallback(&merged, preferred_locale);
   if (merged.empty() && preferred_locale != "en_US") {
     const auto fallback_urls = ResolveRegistryI18nUrls(config, "en_US");
     auto fallback = FetchI18nMap("en_US", fallback_urls, &fetch_error);
@@ -164,6 +173,7 @@ I18nMap FetchMergedI18nMap(const CoreConfig& config, const std::string& preferre
     *error = fetch_error;
   }
 
+  ApplyBundledI18nFallback(&merged, "en_US");
   ApplyLocalI18nOverrides(&merged);
   return merged;
 }
@@ -172,6 +182,7 @@ I18nMap LoadMergedCachedI18nMap(const std::string& preferred_locale, std::string
   std::string primary_error;
   I18nMap merged = LoadI18nFile(cache::I18nPath(preferred_locale), &primary_error);
 
+  ApplyBundledI18nFallback(&merged, preferred_locale);
   std::string fallback_error;
   if (preferred_locale != "en_US") {
     auto fallback = LoadI18nFile(cache::I18nPath("en_US"), &fallback_error);
@@ -184,6 +195,7 @@ I18nMap LoadMergedCachedI18nMap(const std::string& preferred_locale, std::string
     }
   }
 
+  ApplyBundledI18nFallback(&merged, "en_US");
   ApplyLocalI18nOverrides(&merged);
   if (error) {
     if (!merged.empty()) {

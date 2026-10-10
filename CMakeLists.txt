@@ -116,6 +116,10 @@ install(FILES
     DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/fcitx5-vinput
 )
 
+install(DIRECTORY data/registry/
+    DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/fcitx5-vinput/registry
+)
+
 install(FILES
     ${CMAKE_SOURCE_DIR}/data/man/en/vinput.1
     ${CMAKE_SOURCE_DIR}/data/man/en/vinput-daemon.1

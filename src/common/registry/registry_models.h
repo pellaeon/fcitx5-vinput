@@ -7,11 +7,19 @@
 #include <string>
 #include <vector>
 
+struct RemoteModelAsset {
+  std::string path;
+  std::vector<std::string> urls;
+  std::string sha256;
+  uint64_t size_bytes = 0;
+};
+
 struct RemoteModelEntry {
   std::string id;
   std::string short_id;
   std::vector<std::string> urls; // download URLs (tried in order, fallback)
   std::string sha256;
+  std::vector<RemoteModelAsset> files; // individually verified files, instead of an archive
   uint64_t size_bytes = 0;
   std::string language;
   nlohmann::json vinput_model; // pre-built vinput-model.json content
@@ -60,6 +68,10 @@ public:
                     std::string* resolved_registry_url = nullptr) const;
 
 private:
+  bool PrepareModelAssets(const RemoteModelEntry& entry, const std::filesystem::path& tmp_dir,
+                          ProgressCallback progress_cb, std::string* error) const;
+  bool DownloadModelFiles(const RemoteModelEntry& entry, const std::filesystem::path& dest,
+                          ProgressCallback progress_cb, std::string* error) const;
   bool VerifySha256(const std::filesystem::path& file, const std::string& expected,
                     std::string* error) const;
   bool ExtractArchive(const std::filesystem::path& archive, const std::filesystem::path& dest,
