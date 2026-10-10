@@ -1,0 +1,121 @@
+name: Ubuntu 26.04 APT package
+
+on:
+  push:
+    branches: [main, 'ci/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ vars.UBUNTU26_RUNNER || 'ubuntu-latest' }}
+    container: ubuntu:26.04
+    timeout-minutes: 45
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Bootstrap checkout
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git curl nodejs
+      - name: Checkout
+        uses: https://github.com/actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install native build dependencies
+        run: |
+          bash scripts/ci-install-build-deps.sh ubuntu26.04
+          apt-get install -y --no-install-recommends dpkg-dev
+      - name: Build, test and package with local ASR
+        shell: bash
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: bash scripts/gitea-build-ubuntu26.sh
+      - name: Store package
+        # v3 uses the artifact API supported by Gitea runners.
+        uses: https://github.com/actions/upload-artifact@c6a366c94c3e0affe28c06c8df20a878f24da3cf # v3.2.2
+        with:
+          name: ubuntu26-amd64
+          path: |
+            dist/*.deb
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  install:
+    needs: build
+    runs-on: ${{ vars.UBUNTU26_RUNNER || 'ubuntu-latest' }}
+    container: ubuntu:26.04
+    timeout-minutes: 15
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Bootstrap artifact download
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates nodejs
+      - name: Download package
+        uses: https://github.com/actions/download-artifact@9bc31d5ccc31df68ecc42ccf4149144866c47d8a # v3.0.2
+        with:
+          name: ubuntu26-amd64
+          path: dist
+      - name: Install in a fresh Ubuntu 26.04 container
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum --check SHA256SUMS
+          apt-get install -y --no-install-recommends ./*.deb
+          dpkg-query -W -f='${Status}\n' fcitx5-vinput | grep -Fx 'install ok installed'
+          ldd /usr/bin/vinput-daemon > daemon-libraries.txt
+          cat daemon-libraries.txt
+          if grep -F 'not found' daemon-libraries.txt; then
+            exit 1
+          fi
+
+  publish:
+    needs: [build, install]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ${{ vars.UBUNTU26_RUNNER || 'ubuntu-latest' }}
+    container: ubuntu:26.04
+    timeout-minutes: 15
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Bootstrap publication
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl nodejs
+      - name: Download tested package
+        uses: https://github.com/actions/download-artifact@9bc31d5ccc31df68ecc42ccf4149144866c47d8a # v3.0.2
+        with:
+          name: ubuntu26-amd64
+          path: dist
+      - name: Publish to Gitea Debian registry
+        shell: bash
+        env:
+          APT_PUBLISH_TOKEN: ${{ secrets.APT_PUBLISH_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${APT_PUBLISH_TOKEN:?Set the APT_PUBLISH_TOKEN repository secret with write:package scope}"
+          cd dist
+          sha256sum --check SHA256SUMS
+          shopt -s nullglob
+          packages=(fcitx5-vinput_*_amd64.deb)
+          [[ ${#packages[@]} == 1 ]]
+          status=$(curl --silent --show-error --fail-with-body \
+            --proto '=https' --connect-timeout 20 --max-time 300 \
+            --user "codex:${APT_PUBLISH_TOKEN}" \
+            --upload-file "${packages[0]}" \
+            --output response.txt --write-out '%{http_code}' \
+            https://git.pell.tw/api/packages/codex/debian/pool/resolute/main/upload)
+          if [[ ${status} != 201 ]]; then
+            echo "Unexpected publication status: ${status}" >&2
+            exit 1
+          fi
+          echo "Published ${packages[0]} to the resolute/main APT archive."
