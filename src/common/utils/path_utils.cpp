@@ -3,6 +3,8 @@
 #include <cstdlib>
 #include <sys/stat.h>
 
+#include "config.h"
+
 namespace vinput::path {
 
 namespace {
@@ -114,6 +116,14 @@ std::filesystem::path ExpandUserPath(std::string_view path) {
 
 std::filesystem::path DefaultModelBaseDir() {
   return VinputDataDir() / "models";
+}
+
+std::filesystem::path BundledRegistryDir() {
+  std::error_code ec;
+  const std::filesystem::path source(VINPUT_BUNDLED_REGISTRY_SOURCE_PATH);
+  if (std::filesystem::is_directory(source, ec))
+    return source;
+  return VINPUT_BUNDLED_REGISTRY_INSTALL_PATH;
 }
 
 std::filesystem::path CoreConfigPath() {

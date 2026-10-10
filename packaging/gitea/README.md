@@ -101,3 +101,29 @@ installed and has a higher version, select the exact Gitea version shown by
 
 See [Gitea's Debian registry documentation](https://docs.gitea.com/usage/packages/debian/)
 for registry and signing behavior.
+
+## Breeze ASR 25
+
+Package installation ships a small model catalog entry, **without downloading
+model weights**. In **Resources → Models**, select **Breeze ASR 25 (Taiwanese
+Mandarin, INT8)**, click **Download**, and then select the installed model and
+click **Use**. The existing CLI offers the same flow:
+
+```bash
+vinput model add onnx-breeze25-zh-tw-int8-off
+vinput model use onnx-breeze25-zh-tw-int8-off
+```
+
+The normal model downloader fetches the INT8 encoder, INT8 decoder, and tokens
+directly from [MediaTek's official ONNX repository](https://huggingface.co/MediaTek-Research/Breeze-ASR-25-onnx-250806),
+pinned to revision `a3a2256b20854a2009ca9b4e1d22a05aa7ba992e`. Each file's size
+and SHA-256 are checked before the model is activated; a failed download keeps
+an existing installation intact. The download is 1,774,982,084 bytes (about
+1.65 GiB), so allow additional disk space when replacing an existing copy.
+
+Breeze uses the existing offline Whisper backend, with Mandarin transcription
+(`language=zh`, `task=transcribe`). It specializes in Taiwanese Mandarin and
+Mandarin-English speech. It does not support streaming or hotwords and runs
+locally after downloading. The upstream catalog remains available alongside
+the bundled entry; the bundled entry can still be listed if that catalog is
+unreachable. No Hugging Face token is needed for these public files.
