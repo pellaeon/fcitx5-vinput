@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.5.0](https://git.pell.tw/codex/fcitx5-vinput/releases/tag/v2.5.0) — 2026-10-30
+
+### Features
+
+- **addon:** Add a configurable Clipboard Trigger Key, unassigned by default, with the existing Trigger Mode's tap and hold recording behavior
+- **addon:** Copy the same final text as Trigger, including the active scene's processing and selected candidates
+- **clipboard:** Use `wl-copy` from `wl-clipboard` on Wayland and `xclip` on X11, with background copying and success or failure notifications
+
+### Bug Fixes
+
+- **addon:** Preserve the clipboard destination through result and candidate handling, discard cancelled results, and reset it before subsequent normal recordings
+- **clipboard:** Bound helper startup with a timeout, handle unavailable or failed helpers, and avoid inserting text when copying fails
+
+### Testing
+
+- Cover clipboard result routing, candidate selection, cancellation, asynchronous completion, hotkey defaults, and helper failure paths
+- Verify the addon build, all five CTest tests, and clipboard copying in an isolated X11 session
+
 ## [2.3.8](https://github.com/xifan2333/fcitx5-vinput/releases/tag/v2.3.8) — 2026-08-14
 
 ### Features
