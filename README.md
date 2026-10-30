@@ -178,10 +178,17 @@ Open **Vinput GUI** → **Resources → Models** → download and activate a mod
 | Key | Default | Function |
 |-----|---------|----------|
 | Trigger Key | `Alt_R` | Tap to toggle recording; hold to push-to-talk |
+| Clipboard Trigger Key | Unassigned | Same recording behavior; copy the final result or selected candidate to the clipboard |
 | Command Key | `Control_R` | Hold after selecting text to modify with voice |
 | Command Palette Key | `Shift_R` | Open unified command palette (/model, /asr, /scene, /proc) |
 
 All keys can be customized in Fcitx5 configuration.
+
+To dictate to the clipboard, open **Fcitx5 Configuration → Addons → Vinput** and assign
+**Clipboard Trigger Key** (for example, `F9`). It uses the existing **Trigger Mode** and active
+scene, including LLM processing and candidate selection. Install `wl-clipboard` on Wayland
+or `xclip` on X11. Copying runs in the background and reports success or failure through a
+notification; a failed copy does not insert text into the focused application.
 
 ## Documentation
 

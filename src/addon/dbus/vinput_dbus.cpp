@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <tuple>
+#include <utility>
 
 #include "common/asr/recognition_result.h"
 #include "common/config/vinput_config.h"
@@ -15,6 +16,7 @@
 #include "common/i18n.h"
 #include "common/runtime/runtime_defaults.h"
 #include "common/scene/postprocess_scene.h"
+#include "common/utils/clipboard_utils.h"
 #include "common/utils/debug_log.h"
 #include "common/utils/path_utils.h"
 #include "common/utils/string_utils.h"
@@ -442,6 +444,10 @@ bool VinputEngine::callStopRecording(const std::string& scene_id) {
 }
 
 void VinputEngine::callCancelOperation(bool commit_raw_text) {
+  if (!commit_raw_text) {
+    discard_clipboard_result_ = discard_clipboard_result_ || clipboard_output_pending_;
+    clipboard_output_pending_ = false;
+  }
   if (bus_ == nullptr) {
     return;
   }
@@ -793,6 +799,10 @@ void VinputEngine::syncFrontendWithDaemonStatus(fcitx::InputContext* fallback_ic
 void VinputEngine::applyDaemonStatusLocally(const std::string& status,
                                             fcitx::InputContext* fallback_ic,
                                             bool prefer_command_mode) {
+  if (status == kStatusIdle) {
+    clipboard_output_pending_ = false;
+    discard_clipboard_result_ = false;
+  }
   if (status == kStatusIdle && !session_ && status_ic_ == nullptr) {
     return;
   }
@@ -833,6 +843,16 @@ void VinputEngine::applyDaemonStatusLocally(const std::string& status,
 void VinputEngine::onRecognitionResult(fcitx::dbus::Message& msg) {
   std::string payload_text;
   msg >> payload_text;
+  handleRecognitionResult(payload_text);
+}
+
+void VinputEngine::handleRecognitionResult(const std::string& payload_text) {
+  const bool copy_to_clipboard = std::exchange(clipboard_output_pending_, false);
+  if (std::exchange(discard_clipboard_result_, false)) {
+    finishFrontendSession();
+    return;
+  }
+  const auto payload = vinput::result::Parse(payload_text);
 
   const bool has_session = session_.has_value();
   const bool is_command = has_session && session_->command_mode;
@@ -840,12 +860,15 @@ void VinputEngine::onRecognitionResult(fcitx::dbus::Message& msg) {
   auto* ic = resolveFrontendInputContext();
 
   if (!ic) {
+    finishFrontendSession();
+    if (copy_to_clipboard && !payload.commitText.empty()) {
+      copyResultToClipboard(payload.commitText);
+    }
     return;
   }
 
   rememberInputContext(ic);
 
-  const auto payload = vinput::result::Parse(payload_text);
   finishFrontendSession(ic);
 
   if (payload.commitText.empty()) {
@@ -893,12 +916,17 @@ void VinputEngine::onRecognitionResult(fcitx::dbus::Message& msg) {
   if (should_show_result_menu) {
     // Save command mode for result menu interaction
     result_is_command_ = is_command;
+    result_copy_to_clipboard_ = copy_to_clipboard;
     showResultMenu(ic, payload);
     return;
   }
 
   if (commit_from_llm) {
     appendContextEntry(payload.commitText, "llm");
+  }
+  if (copy_to_clipboard) {
+    copyResultToClipboard(payload.commitText);
+    return;
   }
   suppressNextCommitContext(payload.commitText);
 
@@ -914,6 +942,37 @@ void VinputEngine::onRecognitionResult(fcitx::dbus::Message& msg) {
   }
 
   ic->commitString(payload.commitText);
+}
+
+void VinputEngine::copyResultToClipboard(const std::string& text) {
+  if (clipboard_job_.valid()) {
+    notifyError(_("A clipboard copy is still in progress. Please try again."));
+    return;
+  }
+  clipboard_job_ =
+      std::async(std::launch::async, [text] { return vinput::clipboard::CopyToClipboard(text); });
+  constexpr uint64_t poll_interval = 20 * 1000;
+  if (!clipboard_event_) {
+    clipboard_event_ = instance_->eventLoop().addTimeEvent(
+        CLOCK_MONOTONIC, fcitx::now(CLOCK_MONOTONIC) + poll_interval, 0,
+        [this](auto* event, uint64_t) {
+          if (clipboard_job_.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready) {
+            event->setNextInterval(20 * 1000);
+            return true;
+          }
+          if (clipboard_job_.get()) {
+            notifyInfo(_("Recognition result copied to clipboard."));
+          } else {
+            notifyError(_("Could not copy the recognition result. Check that wl-copy (Wayland) "
+                          "or xclip (X11) is installed and the display is available."));
+          }
+          event->setEnabled(false);
+          return true;
+        });
+  } else {
+    clipboard_event_->setTime(fcitx::now(CLOCK_MONOTONIC) + poll_interval);
+    clipboard_event_->setEnabled(true);
+  }
 }
 
 void VinputEngine::onRecognitionPartial(fcitx::dbus::Message& msg) {

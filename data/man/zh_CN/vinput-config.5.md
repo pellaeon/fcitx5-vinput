@@ -155,6 +155,9 @@ MaxStreamingDisplayWidth=60
 **TriggerKey** (*按键列表*)
 :   触发语音录音的快捷键（默认：右 Alt）。
 
+**ClipboardTriggerKey** (*按键列表*)
+:   将语音结果复制到系统剪贴板的快捷键（默认：未设置）。沿用 `TriggerKey` 的触发模式和场景，包括处理后的输出及候选选择。Wayland 需要 `wl-clipboard` 提供的 `wl-copy`，X11 需要 `xclip`。可在 Fcitx5 配置 → 附加组件 → Vinput 中设置。
+
 **CommandKeys** (*按键列表*)
 :   对选中文本执行划词语音指令的按键（默认：右 Control）。
 

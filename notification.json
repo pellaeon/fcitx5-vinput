@@ -1,13 +1,13 @@
 {
-  "id": 27,
-  "timestamp": 1790069760,
+  "id": 28,
+  "timestamp": 1793358192,
   "title": {
-    "en_US": "Vinput ≥ 2.4.0 Configuration Migration (vinput config migrate)",
-    "zh_CN": "Vinput ≥ 2.4.0 配置迁移（vinput config migrate）"
+    "en_US": "Vinput v2.5.0: Dictate to the Clipboard",
+    "zh_CN": "Vinput v2.5.0：语音输入到剪贴板"
   },
   "text": {
-    "en_US": "【Target: Upgrading to v2.4.0 or newer】\nConfiguration fields have changed across recent versions. Do not edit config files by hand. Use the built-in migration command (idempotent; originals are copied to backups/ before writing).\n\n▶ Option 1: Fast Reset (if you do not need to keep custom configs)\nRun:\n  vinput init -f\n\n▶ Option 2: In-place migration (recommended; keeps custom configs)\nPreview without writing:\n  vinput config migrate --dry-run\nApply:\n  vinput config migrate\n\n---\n【v2.4.0 Highlights】\n- Zero-latency optimistic capture: audio recording starts on physical press, eliminating swallowed leading syllables across Tap and Hold modes (#241).\n- Exclusive trigger interception: completely eliminates Firefox/ChatGPT Alt menu bar popups and lost focus during voice triggers (#241).\n- Robust Menu key toggle: Shift_R now reliably toggles the command palette on release, while passing modifier chords like Shift+A seamlessly to applications (#241).\n- Configuration clean-up: removed obsolete HoldActivationDelay in favor of discrete hardware key release adjudication (#241).\n- Pure event-driven state machine: removed fragile timers, resolving auto-repeat interruptions and modifier collision regressions (#241).",
-    "zh_CN": "【适用版本：升级到 v2.4.0 及以上版本】\n近期版本对配置字段做了规范化调整。请不要手工改配置文件，使用内置迁移命令（幂等；写入前会把原文件备份到 backups/）。\n\n▶ 方式一：一键重置（无需保留自定义配置）\n在终端执行：\n  vinput init -f\n\n▶ 方式二：原地迁移（推荐，保留已有自定义配置）\n先预览、不写入：\n  vinput config migrate --dry-run\n再执行迁移：\n  vinput config migrate\n\n---\n【v2.4.0 版本说明】\n- 零延迟乐观采音：按下触发键瞬间即开启录音，彻底消灭点按和长按模式下的吞首字现象 (#241)。\n- 独占热键拦截：输入法层完全独占触发键按压与释放，彻底杜绝 Firefox/ChatGPT 误弹 Alt 菜单栏及焦点丢失 (#241)。\n- 菜单键 Toggle 闭环：命令面板热键（Shift_R）单敲支持开/关切换，同时完美放行 Shift+A 等组合键输入 (#241)。\n- 配置规范化：移除冗余的 HoldActivationDelay 配置，按键时长由硬件离散事件精准裁决 (#241)。\n- 纯事件驱动状态机：彻底消除脆弱的异步定时器，修复长按连击被打断及修饰键状态冲突缺陷 (#241)。"
+    "en_US": "Assign Clipboard Trigger Key in Fcitx5 Configuration → Addons → Vinput (unassigned by default). It shares Trigger Mode’s tap and hold behavior and copies the same final text, including active scene processing and your selected candidate.\n\nInstall wl-clipboard on Wayland or xclip on X11. Copying runs in the background and reports success or failure. Cancelled results are discarded, and failed copies do not insert text into the focused application.",
+    "zh_CN": "在 Fcitx5 配置 → 附加组件 → Vinput 中设置“剪贴板触发键”（默认未分配）。它沿用触发模式的点按和长按行为，复制与普通触发键相同的最终文本，包括当前场景处理及所选候选。\n\nWayland 需要安装 wl-clipboard，X11 需要安装 xclip。复制在后台执行，并通知成功或失败。已取消的结果会被丢弃；复制失败时不会向当前应用插入文本。"
   },
-  "url": "https://github.com/xifan2333/fcitx5-vinput/releases/tag/v2.4.0"
+  "url": "https://git.pell.tw/codex/fcitx5-vinput/releases/tag/v2.5.0"
 }

@@ -1107,6 +1107,30 @@ msgstr "保存配置失败。"
 msgid "Trigger Key"
 msgstr "触发键"
 
+msgid "Clipboard Trigger Key"
+msgstr "剪贴板触发键"
+
+msgid ""
+"Record using the same Trigger Mode, then copy the final result to the system "
+"clipboard. Candidate selections are copied too. Unassigned by default. Requires "
+"wl-copy on Wayland or xclip on X11."
+msgstr ""
+"使用相同的触发模式录音，将最终结果复制到系统剪贴板。选中的候选也会复制。"
+"默认未设置快捷键。Wayland 需要 wl-copy，X11 需要 xclip。"
+
+msgid "A clipboard copy is still in progress. Please try again."
+msgstr "剪贴板复制仍在进行中，请稍后重试。"
+
+msgid "Recognition result copied to clipboard."
+msgstr "识别结果已复制到剪贴板。"
+
+msgid ""
+"Could not copy the recognition result. Check that wl-copy (Wayland) or xclip "
+"(X11) is installed and the display is available."
+msgstr ""
+"无法复制识别结果。请检查是否已安装 wl-copy（Wayland）或 xclip（X11），"
+"并确认显示服务可用。"
+
 #, c-format
 msgid ""
 "Press and hold this key to record. Release it to start recognition. Supports "
