@@ -60,3 +60,35 @@ set_tests_properties(modifier_key_tests PROPERTIES
 add_executable(test_model_repository test_model_repository.cpp)
 target_link_libraries(test_model_repository PRIVATE common)
 add_test(NAME test_model_repository COMMAND test_model_repository)
+
+add_executable(clipboard_tests
+    clipboard_tests.cpp
+    ${CMAKE_SOURCE_DIR}/src/common/utils/clipboard_utils.cpp
+)
+target_include_directories(clipboard_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME clipboard_tests COMMAND clipboard_tests)
+
+add_executable(clipboard_output_tests
+    clipboard_output_tests.cpp
+    ${CMAKE_SOURCE_DIR}/src/addon/core/vinput.cpp
+    ${CMAKE_SOURCE_DIR}/src/addon/dbus/vinput_dbus.cpp
+    ${CMAKE_SOURCE_DIR}/src/addon/input/vinput_keyevent.cpp
+    ${CMAKE_SOURCE_DIR}/src/addon/menu/palette_command.cpp
+    ${CMAKE_SOURCE_DIR}/src/addon/menu/vinput_menu.cpp
+)
+target_include_directories(clipboard_output_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_SOURCE_DIR}/src/addon
+)
+target_compile_definitions(clipboard_output_tests PRIVATE
+    $<TARGET_PROPERTY:modifier_key_tests,COMPILE_DEFINITIONS>
+)
+target_link_libraries(clipboard_output_tests PRIVATE
+    common
+    Fcitx5::Core
+    Fcitx5::Module::DBus
+    Fcitx5::Module::Clipboard
+    Fcitx5::Module::Notifications
+    ${SDBUS_LIBRARIES}
+)
+add_test(NAME clipboard_output_tests COMMAND clipboard_output_tests)

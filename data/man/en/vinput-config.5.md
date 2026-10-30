@@ -155,6 +155,9 @@ MaxStreamingDisplayWidth=60
 **TriggerKey** (*key list*)
 :   Keys used to trigger voice recording (default: Right Alt).
 
+**ClipboardTriggerKey** (*key list*)
+:   Keys used to record to the system clipboard (default: unassigned). Uses the same `TriggerMode` and scene as `TriggerKey`, including processed output and candidate selection. Requires `wl-copy` from `wl-clipboard` on Wayland or `xclip` on X11. Configure it through Fcitx5 Configuration → Addons → Vinput.
+
 **CommandKeys** (*key list*)
 :   Keys used to record a voice command on selected text (default: Right Control).
 

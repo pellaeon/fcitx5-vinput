@@ -67,7 +67,7 @@ int VinputEngine::matchKeyListIndex(const fcitx::Key& event_key, const fcitx::Ke
 }
 
 void VinputEngine::startVoiceRecording(fcitx::InputContext* ic, const fcitx::Key& trigger,
-                                       bool is_command) {
+                                       bool is_command, bool copy_to_clipboard) {
   if (ic == nullptr) {
     return;
   }
@@ -76,6 +76,8 @@ void VinputEngine::startVoiceRecording(fcitx::InputContext* ic, const fcitx::Key
 
   const std::string daemon_status = last_known_daemon_status_;
   if (!is_command && !session_ && daemon_status == vinput::dbus::kStatusRecording) {
+    discard_clipboard_result_ = false;
+    clipboard_output_pending_ = copy_to_clipboard;
     enterRecordingState(ic, trigger, false);
     finishStopRecording();
     return;
@@ -85,7 +87,10 @@ void VinputEngine::startVoiceRecording(fcitx::InputContext* ic, const fcitx::Key
     return;
   }
 
+  discard_clipboard_result_ = false;
+
   if (is_command) {
+    clipboard_output_pending_ = false;
     {
       auto core_config = LoadCoreConfig();
       const auto* cmd_scene = FindCommandScene(core_config);
@@ -147,9 +152,11 @@ void VinputEngine::startVoiceRecording(fcitx::InputContext* ic, const fcitx::Key
       }
     }
   } else {
+    clipboard_output_pending_ = copy_to_clipboard;
     enterPendingStartState(ic, trigger, false);
     FCITX_LOG(Debug) << "vinput: trigger key activated";
     if (!callStartRecording()) {
+      clipboard_output_pending_ = false;
       finishFrontendSession(ic);
       if (bus_ == nullptr) {
         vinput::debug::Log("record trigger fallback: daemon bus unavailable\n");
@@ -205,14 +212,19 @@ void VinputEngine::handleKeyEvent(fcitx::Event& event) {
   // 3. Classify hotkeys using physical sym match (immune to XKB modifier release state bits)
   const int trigger_index = matchKeyListIndex(event_key, trigger_keys_, keyEvent.isRelease());
   const bool is_trigger = trigger_index >= 0;
+  const int clipboard_index =
+      matchKeyListIndex(event_key, clipboard_trigger_keys_, keyEvent.isRelease());
+  const bool is_clipboard = !is_trigger && clipboard_index >= 0;
   const int command_index = matchKeyListIndex(event_key, command_keys_, keyEvent.isRelease());
-  const bool is_command = !is_trigger && command_index >= 0;
+  const bool is_command = !is_trigger && !is_clipboard && command_index >= 0;
   const int menu_index = matchKeyListIndex(event_key, menu_keys_, keyEvent.isRelease());
-  const bool is_menu = !is_trigger && !is_command && menu_index >= 0;
+  const bool is_menu = !is_trigger && !is_clipboard && !is_command && menu_index >= 0;
 
   HotkeyRole role = HotkeyRole::None;
   if (is_trigger) {
     role = HotkeyRole::Trigger;
+  } else if (is_clipboard) {
+    role = HotkeyRole::Clipboard;
   } else if (is_command) {
     role = HotkeyRole::Command;
   } else if (is_menu) {
@@ -243,6 +255,8 @@ void VinputEngine::handleKeyEvent(fcitx::Event& event) {
   fcitx::Key matched_key;
   if (is_trigger) {
     matched_key = trigger_keys_[trigger_index];
+  } else if (is_clipboard) {
+    matched_key = clipboard_trigger_keys_[clipboard_index];
   } else if (is_command) {
     matched_key = command_keys_[command_index];
   } else {
@@ -253,7 +267,8 @@ void VinputEngine::handleKeyEvent(fcitx::Event& event) {
   if (!keyEvent.isRelease()) {
     auto now = std::chrono::steady_clock::now();
 
-    if (role == HotkeyRole::Trigger || role == HotkeyRole::Command) {
+    if (role == HotkeyRole::Trigger || role == HotkeyRole::Clipboard ||
+        role == HotkeyRole::Command) {
       const auto since_last = now - last_trigger_time_;
       last_trigger_time_ = now;
       if (since_last < kTriggerDebounce) {
@@ -298,11 +313,12 @@ void VinputEngine::handleKeyEvent(fcitx::Event& event) {
     chord_interrupted_ = false;
     held_press_time_ = now;
 
-    if (role == HotkeyRole::Trigger || role == HotkeyRole::Command) {
+    if (role == HotkeyRole::Trigger || role == HotkeyRole::Clipboard ||
+        role == HotkeyRole::Command) {
       const auto trigger_mode = *config_.triggerMode;
       if (trigger_mode == TriggerMode::Hold || trigger_mode == TriggerMode::Both) {
         // 0-latency immediate recording start (never swallow first syllable!)
-        startVoiceRecording(ic, matched_key, is_command);
+        startVoiceRecording(ic, matched_key, is_command, is_clipboard);
         if (session_) {
           session_->press_time = now;
           session_->stop_on_release = true;
@@ -351,7 +367,7 @@ void VinputEngine::handleKeyEvent(fcitx::Event& event) {
         } else if (trigger_mode == TriggerMode::Tap) {
           // Pure Tap: toggle on release
           if (!session_) {
-            startVoiceRecording(ic, matched_key, is_command);
+            startVoiceRecording(ic, matched_key, is_command, is_clipboard);
             if (session_) {
               session_->press_time = now;
               session_->trigger_released = true;

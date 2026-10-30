@@ -105,6 +105,13 @@ VinputConfig::VinputConfig()
                   TriggerModeI18NAnnotation()),
       triggerKeys(this, "TriggerKey", TriggerKeyLabel(), {fcitx::Key(FcitxKey_Alt_R)},
                   TriggerKeyListConstrain(), {}, fcitx::ToolTipAnnotation(TriggerKeyTooltip())),
+      clipboardTriggerKeys(
+          this, "ClipboardTriggerKey", _("Clipboard Trigger Key"), {}, TriggerKeyListConstrain(),
+          {},
+          fcitx::ToolTipAnnotation(
+              _("Record using the same Trigger Mode, then copy the final result to the "
+                "system clipboard. Candidate selections are copied too. Unassigned by "
+                "default. Requires wl-copy on Wayland or xclip on X11."))),
       commandKeys(this, "CommandKeys", CommandKeysLabel(), {fcitx::Key(FcitxKey_Control_R)},
                   TriggerKeyListConstrain(), {}, fcitx::ToolTipAnnotation(CommandKeysTooltip())),
       menuKeys(this, "MenuKey", MenuKeyLabel(), {fcitx::Key(FcitxKey_Shift_R)},
