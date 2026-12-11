@@ -3,8 +3,7 @@ name: release
 on:
   push:
     tags:
-      - "v*"
-  workflow_dispatch:
+      - "v[0-9]+.[0-9]+.[0-9]+p[0-9]+"
 
 permissions:
   contents: write
@@ -28,29 +27,27 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - id: meta
+      - name: Validate release tag and set package version
+        id: meta
         shell: bash
         run: |
-          tag="${GITHUB_REF_NAME}"
-          version="${tag#v}"
-          if [[ -z "${version}" || "${version}" == "${tag}" ]]; then
-            version="$(tr -d '\n' < VERSION)"
-          fi
-
-          echo "package_version=${version}" >> "${GITHUB_OUTPUT}"
-          echo "package_release=1" >> "${GITHUB_OUTPUT}"
-          echo "source_archive=fcitx5-vinput-${version}.tar.gz" >> "${GITHUB_OUTPUT}"
-
-      - name: Verify VERSION matches release tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: |
-          version="${{ steps.meta.outputs.package_version }}"
-          version_file="$(tr -d '\n' < VERSION)"
-          if [[ "${version_file}" != "${version}" ]]; then
-            echo "VERSION file is ${version_file}, but release tag is ${version}" >&2
+          tag_pattern='^v([0-9]+\.[0-9]+\.[0-9]+)p([1-9][0-9]*)$'
+          if [[ ! ${GITHUB_REF_NAME} =~ ${tag_pattern} ]]; then
+            echo "Expected a release tag like v2.5.0p1, got ${GITHUB_REF_NAME}" >&2
             exit 1
           fi
+          version=${BASH_REMATCH[1]}
+          patch=${BASH_REMATCH[2]}
+          version_file="$(tr -d '\n' < VERSION)"
+          if [[ "${version_file}" != "${version}" ]]; then
+            echo "VERSION file is ${version_file}, but ${GITHUB_REF_NAME} requires ${version}" >&2
+            exit 1
+          fi
+          {
+            echo "package_version=${version}"
+            echo "package_release=1.${patch}"
+            echo "source_archive=fcitx5-vinput-${version}.tar.gz"
+          } >> "${GITHUB_OUTPUT}"
 
       - name: Create source archive
         shell: bash
@@ -250,34 +247,33 @@ jobs:
       - name: Build Debian package
         shell: bash
         run: |
+          version="${{ needs.source_archive.outputs.package_version }}"
+          release="${{ needs.source_archive.outputs.package_release }}"
+          package_name=fcitx5-vinput
           if command -v sccache >/dev/null 2>&1; then
             sccache --start-server 2>/dev/null || true
           fi
-          cd "fcitx5-vinput-${{ needs.source_archive.outputs.package_version }}"
+          cd "fcitx5-vinput-${version}"
           prefix_args=()
           if [[ "${{ matrix.enable_local_asr }}" == "ON" ]]; then
             prefix_args+=(-DCMAKE_PREFIX_PATH="${GITHUB_WORKSPACE}/runtime")
+          else
+            package_name+=-lite
           fi
           cmake --preset ci-clang-mold \
             -DVINPUT_ENABLE_LOCAL_ASR=${{ matrix.enable_local_asr }} \
             "${prefix_args[@]}" \
-            -DVINPUT_PROJECT_VERSION="${{ needs.source_archive.outputs.package_version }}" \
-            -DVINPUT_PACKAGE_RELEASE="${{ needs.source_archive.outputs.package_release }}" \
+            -DVINPUT_PROJECT_VERSION="${version}" \
+            -DVINPUT_PACKAGE_RELEASE="${release}" \
             -DVINPUT_PACKAGE_CONTACT="${{ github.repository_owner }} <noreply@github.com>" \
             -DVINPUT_PACKAGE_HOMEPAGE_URL="${{ github.server_url }}/${{ github.repository }}"
 
           cmake --build --preset ci-clang-mold
           cpack --config build/CPackConfig.cmake -G DEB -B "${GITHUB_WORKSPACE}/dist"
 
-          if [[ "${{ matrix.enable_local_asr }}" == "ON" ]]; then
-            mv \
-              "${GITHUB_WORKSPACE}/dist/fcitx5-vinput_${{ needs.source_archive.outputs.package_version }}-1_${{ matrix.arch }}.deb" \
-              "${GITHUB_WORKSPACE}/dist/fcitx5-vinput_${{ needs.source_archive.outputs.package_version }}-1_${{ matrix.distro }}_${{ matrix.arch }}.deb"
-          else
-            mv \
-              "${GITHUB_WORKSPACE}/dist/fcitx5-vinput-lite_${{ needs.source_archive.outputs.package_version }}-1_${{ matrix.arch }}.deb" \
-              "${GITHUB_WORKSPACE}/dist/fcitx5-vinput-lite_${{ needs.source_archive.outputs.package_version }}-1_${{ matrix.distro }}_${{ matrix.arch }}.deb"
-          fi
+          package="${GITHUB_WORKSPACE}/dist/${package_name}_${version}-${release}"
+          mv "${package}_${{ matrix.arch }}.deb" \
+             "${package}_${{ matrix.distro }}_${{ matrix.arch }}.deb"
 
       - uses: actions/upload-artifact@v6
         with:
@@ -315,6 +311,7 @@ jobs:
         shell: bash
         run: |
           version="${{ needs.source_archive.outputs.package_version }}"
+          release="${{ needs.source_archive.outputs.package_release }}"
           source ./scripts/sherpa-onnx-vars.sh
           mkdir -p "${HOME}/rpmbuild/"{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
           cp "dist/${{ needs.source_archive.outputs.source_archive }}" "${HOME}/rpmbuild/SOURCES/"
@@ -324,6 +321,7 @@ jobs:
 
           sed \
             -e "s/@VINPUT_VERSION@/${version}/g" \
+            -e "s/^Release:.*/Release:        ${release}%{?dist}/" \
             -e "s/@SHERPA_ONNX_VERSION@/${SHERPA_ONNX_VERSION}/g" \
             packaging/fedora/fcitx5-vinput.spec \
             > "${HOME}/rpmbuild/SPECS/fcitx5-vinput.spec"
@@ -370,6 +368,7 @@ jobs:
         shell: bash
         run: |
           version="${{ needs.source_archive.outputs.package_version }}"
+          release="${{ needs.source_archive.outputs.package_release }}"
           source ./scripts/sherpa-onnx-vars.sh
           mkdir -p "${HOME}/rpmbuild/"{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
           cp "dist/${{ needs.source_archive.outputs.source_archive }}" "${HOME}/rpmbuild/SOURCES/"
@@ -379,6 +378,7 @@ jobs:
 
           sed \
             -e "s/@VINPUT_VERSION@/${version}/g" \
+            -e "s/^Release:.*/Release:        ${release}/" \
             -e "s/@SHERPA_ONNX_VERSION@/${SHERPA_ONNX_VERSION}/g" \
             packaging/opensuse/fcitx5-vinput.spec \
             > "${HOME}/rpmbuild/SPECS/fcitx5-vinput.spec"
@@ -470,18 +470,14 @@ jobs:
         run: |
           cp packaging/flatpak/org.fcitx.Fcitx5.Addon.Vinput.yaml \
             packaging/flatpak/release-manifest.yaml
-          sed -i \
-            -e "s|@FCITX5_RUNTIME_VERSION@|stable|g" \
-            -e "s|@VINPUT_RELEASE_TAG@|${GITHUB_REF_NAME}|g" \
-            -e "s|@VINPUT_RELEASE_COMMIT@|${GITHUB_SHA}|g" \
-            packaging/flatpak/release-manifest.yaml
-
           cp packaging/flatpak/org.fcitx.Fcitx5.Addon.Vinput.lite.yaml \
             packaging/flatpak/release-manifest-lite.yaml
           sed -i \
+            -e "s|url: https://github.com/xifan2333/fcitx5-vinput$|url: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}|" \
             -e "s|@FCITX5_RUNTIME_VERSION@|stable|g" \
             -e "s|@VINPUT_RELEASE_TAG@|${GITHUB_REF_NAME}|g" \
             -e "s|@VINPUT_RELEASE_COMMIT@|${GITHUB_SHA}|g" \
+            packaging/flatpak/release-manifest.yaml \
             packaging/flatpak/release-manifest-lite.yaml
 
       - name: Build Full Flatpak bundle
@@ -508,7 +504,6 @@ jobs:
             fcitx5-vinput-lite.flatpak
 
   publish-release:
-    if: startsWith(github.ref, 'refs/tags/v')
     needs:
       - source_archive
       - build-linux-tarball
