@@ -1,0 +1,4 @@
+{
+  "model.sherpa-onnx.breeze-asr-25-zh-tw-int8.title": "Breeze ASR 25 (Taiwanese Mandarin, INT8)",
+  "model.sherpa-onnx.breeze-asr-25-zh-tw-int8.description": "MediaTek Whisper model for Taiwanese Mandarin and Mandarin-English speech. Offline; about 1.65 GiB download; no hotword support."
+}
