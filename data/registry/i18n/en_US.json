@@ -1,4 +1,6 @@
 {
   "model.sherpa-onnx.breeze-asr-25-zh-tw-int8.title": "Breeze ASR 25 (Taiwanese Mandarin, INT8)",
-  "model.sherpa-onnx.breeze-asr-25-zh-tw-int8.description": "MediaTek Whisper model for Taiwanese Mandarin and Mandarin-English speech. Offline; about 1.65 GiB download; no hotword support."
+  "model.sherpa-onnx.breeze-asr-25-zh-tw-int8.description": "MediaTek Whisper model for Taiwanese Mandarin and Mandarin-English speech. Offline; about 1.65 GiB download; no hotword support.",
+  "model.sherpa-onnx.x-asr-480ms-zh-tw-en-punct-int8.title": "X-ASR (Traditional Chinese + English, 480 ms, INT8)",
+  "model.sherpa-onnx.x-asr-480ms-zh-tw-en-punct-int8.description": "Community X-ASR streaming variant with Traditional Chinese token labels and English output. No runtime OpenCC; about 161 MiB download. Token mapping cannot resolve context-dependent Simplified-to-Traditional ambiguities; no hotword support."
 }

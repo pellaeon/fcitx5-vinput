@@ -72,7 +72,7 @@ void Run(const fs::path& root) {
   ModelRepository repo((root / "models").string());
   std::string error;
   auto bundled = repo.FetchRegistry(std::vector<std::string>{}, &error);
-  Require(error.empty() && bundled.size() == 1, "bundled catalog unavailable: " + error);
+  Require(error.empty() && !bundled.empty(), "bundled catalog unavailable: " + error);
   const auto& breeze = bundled.front();
   Require(breeze.short_id == "onnx-breeze25-zh-tw-int8-off" && breeze.files.size() == 3,
           "Breeze missing from selector catalog");
@@ -116,7 +116,8 @@ void Run(const fs::path& root) {
   auto publish = [&](const json& entry) { Write(registry, json({{"items", {entry}}}).dump()); };
   publish(item);
   auto entries = repo.FetchRegistry(Url(registry), &error);
-  Require(error.empty() && entries.size() == 2 && entries.front().short_id == "fixture",
+  Require(error.empty() && entries.size() == bundled.size() + 1 &&
+              entries.front().short_id == "fixture",
           "remote catalog must be supplemented");
   std::vector<InstallProgress> progress;
   Require(repo.InstallModel(
@@ -198,10 +199,12 @@ void Run(const fs::path& root) {
   json remote_breeze = {{"id", breeze.id}, {"short_id", "remote-breeze"}, {"files", files}};
   publish(remote_breeze);
   entries = repo.FetchRegistry(Url(registry), &error);
-  Require(entries.size() == 1 && entries.front().short_id == "remote-breeze", "duplicate model");
+  Require(entries.size() == bundled.size() && entries.front().short_id == "remote-breeze",
+          "duplicate model");
   fs::remove(vinput::registry::cache::ModelRegistryPath());
   entries = repo.FetchRegistry(config, {Url(root / "missing")}, &error);
-  Require(error.empty() && entries.size() == 1, "bundled catalog must survive network failure");
+  Require(error.empty() && entries.size() == bundled.size(),
+          "bundled catalog must survive network failure");
 
   const std::string key = breeze.id + ".title";
   auto map = vinput::registry::LoadMergedCachedI18nMap("zh_TW", &error);

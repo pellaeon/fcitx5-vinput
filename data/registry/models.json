@@ -59,6 +59,74 @@
           }
         }
       }
+    },
+    {
+      "id": "model.sherpa-onnx.x-asr-480ms-zh-tw-en-punct-int8",
+      "short_id": "onnx-xasr-zh-tw-en-480ms-int8-stream",
+      "language": "zh-TW_en",
+      "size_bytes": 169227953,
+      "files": [
+        {
+          "path": "decoder.onnx",
+          "urls": [
+            "https://huggingface.co/Luigi/x-asr-zh-tw-en-streaming-native-demo/resolve/5f2d6a3dce903b99580792f438f168fd41fb2d7b/decoder.onnx"
+          ],
+          "size_bytes": 11309084,
+          "sha256": "a1cbc9eac2d5e3fb6617a218c67ad6daaa7f4e0fd225f08b2c22ab0413c8c257"
+        },
+        {
+          "path": "encoder.int8.onnx",
+          "urls": [
+            "https://huggingface.co/Luigi/x-asr-zh-tw-en-streaming-native-demo/resolve/5f2d6a3dce903b99580792f438f168fd41fb2d7b/encoder.int8.onnx"
+          ],
+          "size_bytes": 155278641,
+          "sha256": "908596dcc137a73b95be908ca55e88caa1b3dbbe8027c171615f4b0609c5eb1e"
+        },
+        {
+          "path": "joiner.int8.onnx",
+          "urls": [
+            "https://huggingface.co/Luigi/x-asr-zh-tw-en-streaming-native-demo/resolve/5f2d6a3dce903b99580792f438f168fd41fb2d7b/joiner.int8.onnx"
+          ],
+          "size_bytes": 2581422,
+          "sha256": "aedb7fa697b2ab43f20499826fff7c997eea7d67db77be97769aeeeb726e63b3"
+        },
+        {
+          "path": "tokens.txt",
+          "urls": [
+            "https://huggingface.co/Luigi/x-asr-zh-tw-en-streaming-native-demo/resolve/5f2d6a3dce903b99580792f438f168fd41fb2d7b/tokens.txt"
+          ],
+          "size_bytes": 58806,
+          "sha256": "62b7a97bd385dd84835e4e627820ca3ca69058502dfbd80108c6a88c94ecdd90"
+        }
+      ],
+      "vinput_model": {
+        "backend": "sherpa-streaming",
+        "runtime": "online",
+        "family": "transducer",
+        "language": "zh-TW_en",
+        "supports_hotwords": false,
+        "size_bytes": 169227953,
+        "recognizer": {
+          "feat_config": {
+            "sample_rate": 16000,
+            "feature_dim": 80
+          },
+          "decoding_method": "greedy_search",
+          "enable_endpoint": false
+        },
+        "model": {
+          "tokens": "tokens.txt",
+          "num_threads": 2,
+          "provider": "cpu",
+          "model_type": "zipformer2",
+          "modeling_unit": "cjkchar",
+          "transducer": {
+            "encoder": "encoder.int8.onnx",
+            "decoder": "decoder.onnx",
+            "joiner": "joiner.int8.onnx"
+          }
+        }
+      }
     }
   ]
 }

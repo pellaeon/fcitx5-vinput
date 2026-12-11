@@ -1,4 +1,6 @@
 {
   "model.sherpa-onnx.breeze-asr-25-zh-tw-int8.title": "Breeze ASR 25（台湾普通话，INT8）",
-  "model.sherpa-onnx.breeze-asr-25-zh-tw-int8.description": "联发科 Whisper 模型，适用台湾普通话及中英混用。离线识别；下载约 1.65 GiB；不支持热词。"
+  "model.sherpa-onnx.breeze-asr-25-zh-tw-int8.description": "联发科 Whisper 模型，适用台湾普通话及中英混用。离线识别；下载约 1.65 GiB；不支持热词。",
+  "model.sherpa-onnx.x-asr-480ms-zh-tw-en-punct-int8.title": "X-ASR（繁体中文＋英文，480 毫秒，INT8）",
+  "model.sherpa-onnx.x-asr-480ms-zh-tw-en-punct-int8.description": "社区 X-ASR 流式版本，使用繁体中文词元标签并支持英文输出。运行时无需 OpenCC；下载约 161 MiB。词元映射无法根据上下文判断一简多繁字形；不支持热词。"
 }
