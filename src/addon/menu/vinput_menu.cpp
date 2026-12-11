@@ -965,6 +965,8 @@ void VinputEngine::resetResultMenuState() {
   result_menu_ic_ = nullptr;
   result_menu_visible_ = false;
   result_candidates_.clear();
+  result_is_command_ = false;
+  result_copy_to_clipboard_ = false;
 }
 
 void VinputEngine::hideResultMenu() {
@@ -1064,14 +1066,20 @@ void VinputEngine::selectResultCandidate(std::size_t index, fcitx::InputContext*
   }
 
   const auto chosen = result_candidates_[index];
+  const bool is_command = result_is_command_;
+  const bool copy_to_clipboard = result_copy_to_clipboard_;
   hideResultMenu();
 
   if (chosen.source == vinput::result::kSourceLlm) {
     appendContextEntry(chosen.text, "llm");
   }
+  if (copy_to_clipboard) {
+    copyResultToClipboard(chosen.text);
+    return;
+  }
   suppressNextCommitContext(chosen.text);
 
-  if (result_is_command_) {
+  if (is_command) {
     auto& surrounding = ic->surroundingText();
     if (surrounding.isValid() && surrounding.cursor() != surrounding.anchor()) {
       const auto cursor = static_cast<int>(surrounding.cursor());

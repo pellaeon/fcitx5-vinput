@@ -35,6 +35,7 @@ add_library(common STATIC
     utils/download_progress.cpp
     utils/downloader.cpp
     utils/process_utils.cpp
+    utils/clipboard_utils.cpp
 )
 
 set_target_properties(common PROPERTIES

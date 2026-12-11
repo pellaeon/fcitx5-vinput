@@ -17,6 +17,7 @@
 #include <fcitx/addonmanager.h>
 #include <fcitx/event.h>
 #include <fcitx/instance.h>
+#include <future>
 #include <memory>
 #include <optional>
 #include <string>
@@ -52,6 +53,8 @@ public:
                                              const fcitx::KeyList& list, bool is_release);
 
 private:
+  friend struct VinputEngineTestAccess;
+
   void applySettings();
   void reloadSceneConfig();
   void initializePaletteRegistry();
@@ -81,6 +84,8 @@ private:
   bool callStartAdapter(const std::string& adapter_id, std::string* error = nullptr);
   bool callStopAdapter(const std::string& adapter_id, std::string* error = nullptr);
   void onRecognitionResult(fcitx::dbus::Message& msg);
+  void handleRecognitionResult(const std::string& payload_text);
+  void copyResultToClipboard(const std::string& text);
   void onRecognitionPartial(fcitx::dbus::Message& msg);
   void handleRecognitionPartial(const std::string& transcript_text);
   void onStatusChanged(fcitx::dbus::Message& msg);
@@ -148,16 +153,18 @@ private:
   fcitx::InputContext* palette_menu_ic_ = nullptr;
   fcitx::InputContext* result_menu_ic_ = nullptr;
   fcitx::KeyList trigger_keys_{fcitx::Key(FcitxKey_Alt_R)};
+  fcitx::KeyList clipboard_trigger_keys_;
   fcitx::KeyList command_keys_{fcitx::Key(FcitxKey_Control_R)};
   fcitx::KeyList menu_keys_{fcitx::Key(FcitxKey_Shift_R)};
 
-  enum class HotkeyRole : std::uint8_t { None, Menu, Trigger, Command };
+  enum class HotkeyRole : std::uint8_t { None, Menu, Trigger, Clipboard, Command };
   std::optional<fcitx::KeySym> held_key_sym_;
   HotkeyRole held_role_ = HotkeyRole::None;
   bool chord_interrupted_ = false;
   std::chrono::steady_clock::time_point held_press_time_;
 
-  void startVoiceRecording(fcitx::InputContext* ic, const fcitx::Key& trigger, bool is_command);
+  void startVoiceRecording(fcitx::InputContext* ic, const fcitx::Key& trigger, bool is_command,
+                           bool copy_to_clipboard = false);
 
   fcitx::KeyList page_prev_keys_{
       fcitx::Key(FcitxKey_Page_Up),
@@ -183,6 +190,12 @@ private:
   int max_context_lines_ = 0;
   std::vector<vinput::result::Candidate> result_candidates_;
   bool result_is_command_ = false;
+  // An operation may outlive its frontend Session (e.g. an LLM error followed by raw fallback).
+  bool clipboard_output_pending_ = false;
+  bool discard_clipboard_result_ = false;
+  bool result_copy_to_clipboard_ = false;
+  std::future<bool> clipboard_job_;
+  std::unique_ptr<fcitx::EventSourceTime> clipboard_event_;
   std::chrono::steady_clock::time_point last_trigger_time_;
   std::chrono::steady_clock::time_point daemon_sync_blocked_until_{};
   std::string last_known_daemon_status_;

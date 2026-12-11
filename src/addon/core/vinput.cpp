@@ -198,6 +198,7 @@ VinputEngine::~VinputEngine() {
   status_sync_event_.reset();
   pending_stop_event_.reset();
   pending_start_event_.reset();
+  clipboard_event_.reset();
 
   pending_stop_call_slot_.reset();
   pending_start_call_slot_.reset();
@@ -234,6 +235,7 @@ void VinputEngine::setConfig(const fcitx::RawConfig& rawConfig) {
 
 void VinputEngine::applySettings() {
   trigger_keys_ = config_.triggerKeys.value();
+  clipboard_trigger_keys_ = config_.clipboardTriggerKeys.value();
   command_keys_ = config_.commandKeys.value();
   menu_keys_ = config_.menuKeys.value();
   page_prev_keys_ = config_.pagePrevKeys.value();
@@ -429,7 +431,8 @@ bool VinputEngine::isHoldRecording() const {
 }
 
 bool VinputEngine::isPendingStart() const {
-  return held_role_ == HotkeyRole::Trigger || held_role_ == HotkeyRole::Command;
+  return held_role_ == HotkeyRole::Trigger || held_role_ == HotkeyRole::Clipboard ||
+         held_role_ == HotkeyRole::Command;
 }
 
 fcitx::AddonInstance* VinputEngineFactory::create(fcitx::AddonManager* manager) {
