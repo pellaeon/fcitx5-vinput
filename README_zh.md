@@ -159,8 +159,14 @@ sudo cmake --install build
 
 ```bash
 systemctl --user enable --now vinput-daemon.service
-fcitx5 -r
 ```
+
+安装或启用附加组件后，重启 Fcitx5：
+
+- **KDE Plasma / Wayland：**打开**系统设置 → 键盘 → 虚拟键盘**，选择**无 → 应用**，然后选择 **Fcitx 5 Wayland Launcher**（或 **Fcitx 5**）→ **应用**。这会让 KWin 重新启动 Fcitx 并建立 Wayland 连接，无需注销。如果选择“无”后手动启动的实例仍在运行，先执行 `fcitx5-remote --check -e`，再选择启动器。
+- **X11：**执行 `fcitx5 -r`。
+
+KDE Wayland 下不要执行 `fcitx5 -r` 或使用托盘的“重启”：新进程无法复用 KWin 提供的输入法 socket，可能导致 Fcitx 仍在运行，但 Ctrl+Space 和 Rime 无法使用。参见 [Fcitx 的 KDE Wayland 指南](https://fcitx-im.org/wiki/Using_Fcitx_5_on_Wayland/en#KDE_Plasma)。
 
 打开 **Vinput GUI** → **资源 → 模型** → 下载并激活一个模型。然后：
 
