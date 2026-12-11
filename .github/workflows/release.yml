@@ -19,6 +19,7 @@ env:
 
 jobs:
   source_archive:
+    if: github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
     outputs:
       package_version: ${{ steps.meta.outputs.package_version }}
@@ -284,6 +285,14 @@ jobs:
           path: dist/*.deb
           if-no-files-found: error
 
+  build-ubuntu26-deb:
+    needs: source_archive
+    uses: ./.github/workflows/release-ubuntu26-deb.yml
+    permissions:
+      contents: read
+    with:
+      package_release: ${{ needs.source_archive.outputs.package_release }}
+
   build-rpm-fedora:
     needs: source_archive
     runs-on: ubuntu-latest
@@ -504,6 +513,7 @@ jobs:
       - source_archive
       - build-linux-tarball
       - build-deb
+      - build-ubuntu26-deb
       - build-rpm-fedora
       - build-rpm-opensuse-leap
       - build-arch
@@ -529,13 +539,15 @@ jobs:
 
       - name: Publish assets to GitHub Release
         shell: bash
+        env:
+          RELEASE_NOTES: ${{ steps.changelog.outputs.content }}
         run: |
           mkdir -p release
           find release-artifacts -type f -exec cp {} release/ \;
 
-          if ! gh release view "${GITHUB_REF_NAME}" --repo "${GH_REPO}" >/dev/null 2>&1; then
-            gh release create "${GITHUB_REF_NAME}" --repo "${GH_REPO}" \
-              --notes "${{ steps.changelog.outputs.content }}"
+          if gh release view "${GITHUB_REF_NAME}" --repo "${GH_REPO}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" --repo "${GH_REPO}" release/* --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" --repo "${GH_REPO}" release/* \
+              --verify-tag --notes "${RELEASE_NOTES}"
           fi
-
-          gh release upload "${GITHUB_REF_NAME}" --repo "${GH_REPO}" release/* --clobber
