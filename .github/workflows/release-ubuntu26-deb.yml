@@ -42,7 +42,7 @@ jobs:
         env:
           VINPUT_PACKAGE_RELEASE: ${{ inputs.package_release }}
         run: |
-          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          SOURCE_DATE_EPOCH=$(git -c safe.directory="${GITHUB_WORKSPACE}" log -1 --format=%ct)
           export SOURCE_DATE_EPOCH
           bash scripts/build-sherpa-onnx.sh "" "${GITHUB_WORKSPACE}/runtime"
           cmake --preset release-clang-mold \
